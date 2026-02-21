@@ -10,6 +10,7 @@ load_dotenv()
 class Settings(BaseModel):
     openweathermap_api_key: str
     openweather_base_url: str = "https://api.openweathermap.org/data/2.5/weather"
+    openweather_forecast_base_url: str = "https://api.openweathermap.org/data/2.5/forecast"
     timeout_seconds: float = 10.0
 
 

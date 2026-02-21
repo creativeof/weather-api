@@ -1,7 +1,10 @@
+from datetime import UTC, datetime
+
 import httpx
 
 from app.config import Settings
-from app.errors import CityNotFoundError, ExternalAPIError
+from app.errors import CityNotFoundError, ExternalAPIError, InvalidParameterError
+from app.schemas.forecast import ForecastItem, ForecastResponse
 from app.schemas.weather import WeatherResponse
 
 CITY_NAME_MAPPING = {
@@ -19,17 +22,67 @@ class OpenWeatherClient:
         self._http_client = http_client or httpx.Client(timeout=settings.timeout_seconds)
 
     def fetch_weather(self, city_name: str, lang: str = "ja") -> WeatherResponse:
-        try:
-            response = self._http_client.get(
-                self._settings.openweather_base_url,
-                params={
-                    "q": city_name,
-                    "appid": self._settings.openweathermap_api_key,
-                    "units": "metric",
-                    "lang": lang,
-                },
+        response = self._request_openweather(
+            url=self._settings.openweather_base_url,
+            params={
+                "q": city_name,
+                "appid": self._settings.openweathermap_api_key,
+                "units": "metric",
+                "lang": lang,
+            },
+            city_name=city_name,
+        )
+
+        payload = response.json()
+        return WeatherResponse(
+            city=payload["name"],
+            temperature=payload["main"]["temp"],
+            weather_description=payload["weather"][0]["description"],
+            humidity=payload["main"]["humidity"],
+        )
+
+    def fetch_forecast(self, city_name: str, lang: str = "ja", cnt: int | None = None) -> ForecastResponse:
+        if cnt is not None and not 1 <= cnt <= 40:
+            raise InvalidParameterError(
+                message="cnt must be between 1 and 40",
+                detail={"parameter": "cnt", "value": cnt, "min": 1, "max": 40},
             )
+
+        params = {
+            "q": city_name,
+            "appid": self._settings.openweathermap_api_key,
+            "units": "metric",
+            "lang": lang,
+        }
+        if cnt is not None:
+            params["cnt"] = cnt
+
+        response = self._request_openweather(
+            url=self._settings.openweather_forecast_base_url,
+            params=params,
+            city_name=city_name,
+        )
+
+        payload = response.json()
+        items = [
+            ForecastItem(
+                timestamp=datetime.fromtimestamp(entry["dt"], tz=UTC),
+                temperature=entry["main"]["temp"],
+                weather_description=entry["weather"][0]["description"],
+                humidity=entry["main"]["humidity"],
+            )
+            for entry in payload["list"]
+        ]
+        return ForecastResponse(city=payload["city"]["name"], timezone=payload["city"]["timezone"], items=items)
+
+    def fetch_tokyo_weather(self) -> WeatherResponse:
+        return self.fetch_weather("Tokyo")
+
+    def _request_openweather(self, url: str, params: dict[str, str | int], city_name: str) -> httpx.Response:
+        try:
+            response = self._http_client.get(url, params=params)
             response.raise_for_status()
+            return response
         except httpx.HTTPStatusError as exc:
             status_code = exc.response.status_code
             upstream_body = exc.response.text[:300]
@@ -47,14 +100,3 @@ class OpenWeatherClient:
                 message="failed to connect to external api",
                 detail={"city": city_name, "reason": str(exc)},
             ) from exc
-
-        payload = response.json()
-        return WeatherResponse(
-            city=payload["name"],
-            temperature=payload["main"]["temp"],
-            weather_description=payload["weather"][0]["description"],
-            humidity=payload["main"]["humidity"],
-        )
-
-    def fetch_tokyo_weather(self) -> WeatherResponse:
-        return self.fetch_weather("Tokyo")

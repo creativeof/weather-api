@@ -35,6 +35,11 @@ class ExternalAPIError(AppError):
     status_code = 502
 
 
+class InvalidParameterError(AppError):
+    error_code = "invalid_parameter"
+    status_code = 400
+
+
 def _error_response(error: str, message: str, detail: dict[str, Any] | list[Any] | None = None) -> dict[str, Any]:
     return ErrorResponse(error=error, message=message, detail=detail).model_dump()
 

@@ -39,10 +39,10 @@
 ## Phase 3: 実践編
  
 ### Step 6: 5日間予報（design.md §4 Phase 3 Step 6）
-- [ ] フォーキャスト用モデル`ForecastResponse`と`ForecastItem`を定義。
-- [ ] `fetch_forecast`サービス実装（`cnt`バリデーション含む）。
-- [ ] `GET /forecast/{city}`および`GET /forecast`エンドポイント実装。
-- [ ] タイムスタンプ3時間刻みを検証するテストを追加。
+- [x] フォーキャスト用モデル`ForecastResponse`と`ForecastItem`を定義。
+- [x] `fetch_forecast`サービス実装（`cnt`バリデーション含む）。
+- [x] `GET /forecast/{city}`および`GET /forecast`エンドポイント実装。
+- [x] タイムスタンプ3時間刻みを検証するテストを追加。
  
 ### Step 7: 複数都市比較（design.md §4 Phase 3 Step 7）
 - [ ] `ComparisonRequest`/`ComparisonResponse`モデル実装。
