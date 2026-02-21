@@ -34,19 +34,72 @@ OpenWeatherMapを利用したローカル向け天気情報APIの開発リポジ
   ```
 - テスト実行
   ```bash
-  pytest
+  pytest -q
   ```
 
-## ディレクトリ構成（予定）
-`design.md` に基づく想定構成です。
+## 実装済み機能（Step1〜Step7）
+- 天気取得
+  - `GET /weather/tokyo`
+  - `GET /weather/{city}`（`tokyo`, `osaka`, `sapporo`, `nagoya`, `fukuoka`）
+  - `GET /weather?city=...&lang=...`
+- 複数都市比較
+  - `POST /weather/compare`
+- 5日間予報（3時間刻み）
+  - `GET /forecast/{city}?cnt=...`
+  - `GET /forecast?city=...&lang=...&cnt=...`
+
+## API 利用例
+```bash
+# current weather
+curl "http://127.0.0.1:8000/weather/tokyo"
+curl "http://127.0.0.1:8000/weather?city=London&lang=en"
+
+# forecast
+curl "http://127.0.0.1:8000/forecast/tokyo?cnt=8"
+curl "http://127.0.0.1:8000/forecast?city=London&lang=en&cnt=8"
+
+# compare
+curl -X POST "http://127.0.0.1:8000/weather/compare" \
+  -H "Content-Type: application/json" \
+  -d '{"cities":["Tokyo","Osaka","NoSuchCity"],"lang":"en"}'
+```
+
+## エラーレスポンス形式
+例外系は以下の統一形式で返します。
+```json
+{
+  "error": "city_not_found",
+  "message": "city not found: Tokyo",
+  "detail": {
+    "city": "Tokyo",
+    "status_code": 404
+  }
+}
+```
+
+主な `error` コード:
+- `unknown_city`
+- `request_validation_error`
+- `city_not_found`
+- `external_api_error`
+- `invalid_parameter`
+
+## ディレクトリ構成（現状）
 ```
 app/
   main.py
   config.py
-  routers/
-  services/
-  schemas/
   errors.py
+  routers/
+    weather.py
+    forecast.py
+  services/
+    openweather.py
+  schemas/
+    weather.py
+    forecast.py
+    comparison.py
+    error.py
 
 tests/
   test_weather.py
