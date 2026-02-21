@@ -6,12 +6,12 @@
 ## Phase 1: 基礎編
  
 ### Step 1: 東京の天気を固定で返す（design.md §4 Phase 1 Step 1）
-- [ ] 必要ライブラリを`requirements.txt`に追記し、`pip install -r requirements.txt`で仮想環境へ導入。
-- [ ] FastAPIアプリの骨組みを作成（`app/main.py`、`routers/weather.py`のひな型）。
-- [ ] `WeatherResponse`モデルを実装（`schemas/weather.py`）。
-- [ ] OpenWeatherMap同期クライアントの初期実装（`services/openweather.py`）。
-- [ ] `/weather/tokyo`エンドポイント実装と単体テスト（成功ケース）。
-- [ ] 失敗時（外部APIエラー）の暫定挙動をテストで確認。
+- [x] 必要ライブラリを`requirements.txt`に追記し、`pip install -r requirements.txt`で仮想環境へ導入。
+- [x] FastAPIアプリの骨組みを作成（`app/main.py`、`routers/weather.py`のひな型）。
+- [x] `WeatherResponse`モデルを実装（`schemas/weather.py`）。
+- [x] OpenWeatherMap同期クライアントの初期実装（`services/openweather.py`）。
+- [x] `/weather/tokyo`エンドポイント実装と単体テスト（成功ケース）。
+- [x] 失敗時（外部APIエラー）の暫定挙動をテストで確認。
  
 ### Step 2: パスパラメータで東京と大阪に対応（design.md §4 Phase 1 Step 2）
 - [ ] 都市マッピング辞書またはEnumを導入し、`/weather/{city}`を実装。
