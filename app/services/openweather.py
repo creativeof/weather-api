@@ -17,14 +17,14 @@ class OpenWeatherClient:
         self._settings = settings
         self._http_client = http_client or httpx.Client(timeout=settings.timeout_seconds)
 
-    def fetch_weather(self, city_name: str) -> WeatherResponse:
+    def fetch_weather(self, city_name: str, lang: str = "ja") -> WeatherResponse:
         response = self._http_client.get(
             self._settings.openweather_base_url,
             params={
                 "q": city_name,
                 "appid": self._settings.openweathermap_api_key,
                 "units": "metric",
-                "lang": "ja",
+                "lang": lang,
             },
         )
         response.raise_for_status()

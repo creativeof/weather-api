@@ -43,6 +43,56 @@ def test_get_tokyo_weather_success() -> None:
 
 
 @pytest.mark.parametrize(
+    ("lang", "description"),
+    [
+        ("ja", "曇り"),
+        ("en", "cloudy"),
+    ],
+)
+def test_get_weather_query_multilingual_success(lang: str, description: str) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["q"] == "London"
+        assert request.url.params["lang"] == lang
+        return httpx.Response(
+            status_code=200,
+            json={
+                "name": "London",
+                "main": {"temp": 14.8, "humidity": 81},
+                "weather": [{"description": description}],
+            },
+        )
+
+    app.dependency_overrides[get_openweather_client] = lambda: _override_client(httpx.MockTransport(handler))
+
+    with TestClient(app) as client:
+        response = client.get("/weather", params={"city": "London", "lang": lang})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "city": "London",
+        "temperature": 14.8,
+        "weather_description": description,
+        "humidity": 81,
+    }
+
+    app.dependency_overrides.clear()
+
+
+def test_get_weather_query_missing_city_returns_422() -> None:
+    with TestClient(app) as client:
+        response = client.get("/weather")
+
+    assert response.status_code == 422
+
+
+def test_get_weather_query_invalid_lang_returns_422() -> None:
+    with TestClient(app) as client:
+        response = client.get("/weather", params={"city": "Tokyo", "lang": "jpn"})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
     ("city_path", "city_query", "city_name", "temp", "humidity", "description"),
     [
         ("tokyo", "Tokyo", "Tokyo", 18.2, 60, "晴れ"),

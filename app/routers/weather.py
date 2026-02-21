@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 from app.config import get_settings
 from app.schemas.weather import WeatherResponse
@@ -15,6 +15,15 @@ def get_openweather_client() -> OpenWeatherClient:
 @router.get("/tokyo", response_model=WeatherResponse)
 def get_tokyo_weather(client: OpenWeatherClient = Depends(get_openweather_client)) -> WeatherResponse:
     return client.fetch_tokyo_weather()
+
+
+@router.get("", response_model=WeatherResponse)
+def get_weather(
+    city: str = Query(..., min_length=1, description="City name (e.g. Tokyo, Osaka, London)"),
+    lang: str = Query("ja", pattern="^[a-z]{2}$", description="ISO 639-1 language code"),
+    client: OpenWeatherClient = Depends(get_openweather_client),
+) -> WeatherResponse:
+    return client.fetch_weather(city_name=city, lang=lang)
 
 
 @router.get("/{city}", response_model=WeatherResponse)
