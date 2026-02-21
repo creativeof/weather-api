@@ -3,6 +3,14 @@ import httpx
 from app.config import Settings
 from app.schemas.weather import WeatherResponse
 
+CITY_NAME_MAPPING = {
+    "tokyo": "Tokyo",
+    "osaka": "Osaka",
+    "sapporo": "Sapporo",
+    "nagoya": "Nagoya",
+    "fukuoka": "Fukuoka",
+}
+
 
 class OpenWeatherClient:
     def __init__(self, settings: Settings, http_client: httpx.Client | None = None) -> None:

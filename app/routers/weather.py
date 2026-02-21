@@ -1,12 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path
 
 from app.config import get_settings
 from app.schemas.weather import WeatherResponse
-from app.services.openweather import OpenWeatherClient
+from app.services.openweather import CITY_NAME_MAPPING, OpenWeatherClient
 
 
 router = APIRouter(prefix="/weather", tags=["weather"])
-CITY_MAPPING = {"tokyo": "Tokyo", "osaka": "Osaka"}
 
 
 def get_openweather_client() -> OpenWeatherClient:
@@ -20,9 +19,13 @@ def get_tokyo_weather(client: OpenWeatherClient = Depends(get_openweather_client
 
 @router.get("/{city}", response_model=WeatherResponse)
 def get_weather_by_city(
-    city: str, client: OpenWeatherClient = Depends(get_openweather_client)
+    city: str = Path(..., description="City key (tokyo, osaka, sapporo, nagoya, fukuoka)"),
+    client: OpenWeatherClient = Depends(get_openweather_client),
 ) -> WeatherResponse:
-    mapped_city = CITY_MAPPING.get(city)
+    mapped_city = CITY_NAME_MAPPING.get(city)
     if mapped_city is None:
-        raise HTTPException(status_code=400, detail="city must be one of: tokyo, osaka")
+        raise HTTPException(
+            status_code=400,
+            detail="city must be one of: tokyo, osaka, sapporo, nagoya, fukuoka",
+        )
     return client.fetch_weather(mapped_city)

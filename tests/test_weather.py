@@ -1,4 +1,5 @@
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -41,29 +42,46 @@ def test_get_tokyo_weather_success() -> None:
     app.dependency_overrides.clear()
 
 
-def test_get_weather_by_city_osaka_success() -> None:
+@pytest.mark.parametrize(
+    ("city_path", "city_query", "city_name", "temp", "humidity", "description"),
+    [
+        ("tokyo", "Tokyo", "Tokyo", 18.2, 60, "晴れ"),
+        ("osaka", "Osaka", "Osaka", 20.1, 55, "薄い雲"),
+        ("sapporo", "Sapporo", "Sapporo", 6.4, 72, "雪"),
+        ("nagoya", "Nagoya", "Nagoya", 17.0, 58, "曇り"),
+        ("fukuoka", "Fukuoka", "Fukuoka", 19.3, 66, "小雨"),
+    ],
+)
+def test_get_weather_by_city_supported_cities_success(
+    city_path: str,
+    city_query: str,
+    city_name: str,
+    temp: float,
+    humidity: int,
+    description: str,
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.params["q"] == "Osaka"
+        assert request.url.params["q"] == city_query
         return httpx.Response(
             status_code=200,
             json={
-                "name": "Osaka",
-                "main": {"temp": 20.1, "humidity": 55},
-                "weather": [{"description": "薄い雲"}],
+                "name": city_name,
+                "main": {"temp": temp, "humidity": humidity},
+                "weather": [{"description": description}],
             },
         )
 
     app.dependency_overrides[get_openweather_client] = lambda: _override_client(httpx.MockTransport(handler))
 
     with TestClient(app) as client:
-        response = client.get("/weather/osaka")
+        response = client.get(f"/weather/{city_path}")
 
     assert response.status_code == 200
     assert response.json() == {
-        "city": "Osaka",
-        "temperature": 20.1,
-        "weather_description": "薄い雲",
-        "humidity": 55,
+        "city": city_name,
+        "temperature": temp,
+        "weather_description": description,
+        "humidity": humidity,
     }
 
     app.dependency_overrides.clear()
@@ -74,7 +92,7 @@ def test_get_weather_by_city_invalid_city_returns_400() -> None:
         response = client.get("/weather/kyoto")
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "city must be one of: tokyo, osaka"}
+    assert response.json() == {"detail": "city must be one of: tokyo, osaka, sapporo, nagoya, fukuoka"}
 
 
 def test_get_tokyo_weather_external_api_error_returns_500() -> None:
