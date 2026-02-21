@@ -41,6 +41,42 @@ def test_get_tokyo_weather_success() -> None:
     app.dependency_overrides.clear()
 
 
+def test_get_weather_by_city_osaka_success() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["q"] == "Osaka"
+        return httpx.Response(
+            status_code=200,
+            json={
+                "name": "Osaka",
+                "main": {"temp": 20.1, "humidity": 55},
+                "weather": [{"description": "薄い雲"}],
+            },
+        )
+
+    app.dependency_overrides[get_openweather_client] = lambda: _override_client(httpx.MockTransport(handler))
+
+    with TestClient(app) as client:
+        response = client.get("/weather/osaka")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "city": "Osaka",
+        "temperature": 20.1,
+        "weather_description": "薄い雲",
+        "humidity": 55,
+    }
+
+    app.dependency_overrides.clear()
+
+
+def test_get_weather_by_city_invalid_city_returns_400() -> None:
+    with TestClient(app) as client:
+        response = client.get("/weather/kyoto")
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "city must be one of: tokyo, osaka"}
+
+
 def test_get_tokyo_weather_external_api_error_returns_500() -> None:
     def handler(_: httpx.Request) -> httpx.Response:
         return httpx.Response(status_code=503, json={"message": "service unavailable"})

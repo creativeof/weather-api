@@ -9,11 +9,11 @@ class OpenWeatherClient:
         self._settings = settings
         self._http_client = http_client or httpx.Client(timeout=settings.timeout_seconds)
 
-    def fetch_tokyo_weather(self) -> WeatherResponse:
+    def fetch_weather(self, city_name: str) -> WeatherResponse:
         response = self._http_client.get(
             self._settings.openweather_base_url,
             params={
-                "q": "Tokyo",
+                "q": city_name,
                 "appid": self._settings.openweathermap_api_key,
                 "units": "metric",
                 "lang": "ja",
@@ -28,3 +28,6 @@ class OpenWeatherClient:
             weather_description=payload["weather"][0]["description"],
             humidity=payload["main"]["humidity"],
         )
+
+    def fetch_tokyo_weather(self) -> WeatherResponse:
+        return self.fetch_weather("Tokyo")
