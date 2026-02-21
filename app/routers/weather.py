@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Path, Query
 
 from app.config import get_settings
 from app.errors import UnknownCityError
+from app.schemas.comparison import ComparisonRequest, ComparisonResponse
 from app.schemas.weather import WeatherResponse
 from app.services.openweather import CITY_NAME_MAPPING, OpenWeatherClient
 
@@ -39,3 +40,12 @@ def get_weather_by_city(
             detail={"city": city, "allowed": list(CITY_NAME_MAPPING.keys())},
         )
     return client.fetch_weather(mapped_city)
+
+
+@router.post("/compare", response_model=ComparisonResponse)
+async def compare_weather(
+    request: ComparisonRequest,
+    client: OpenWeatherClient = Depends(get_openweather_client),
+) -> ComparisonResponse:
+    cities, errors = await client.fetch_weather_for_cities(request.cities, lang=request.lang)
+    return ComparisonResponse(cities=cities, errors=errors)

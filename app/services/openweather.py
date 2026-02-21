@@ -1,9 +1,12 @@
+import asyncio
+import logging
 from datetime import UTC, datetime
 
 import httpx
 
 from app.config import Settings
-from app.errors import CityNotFoundError, ExternalAPIError, InvalidParameterError
+from app.errors import AppError, CityNotFoundError, ExternalAPIError, InvalidParameterError
+from app.schemas.error import ErrorResponse
 from app.schemas.forecast import ForecastItem, ForecastResponse
 from app.schemas.weather import WeatherResponse
 
@@ -14,6 +17,8 @@ CITY_NAME_MAPPING = {
     "nagoya": "Nagoya",
     "fukuoka": "Fukuoka",
 }
+
+logger = logging.getLogger("weather_api.compare")
 
 
 class OpenWeatherClient:
@@ -77,6 +82,46 @@ class OpenWeatherClient:
 
     def fetch_tokyo_weather(self) -> WeatherResponse:
         return self.fetch_weather("Tokyo")
+
+    async def fetch_weather_for_cities(
+        self, cities: list[str], lang: str = "ja"
+    ) -> tuple[list[WeatherResponse], list[ErrorResponse]]:
+        async def _fetch_one(city: str) -> WeatherResponse:
+            return await asyncio.to_thread(self.fetch_weather, city, lang)
+
+        tasks = [_fetch_one(city) for city in cities]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        success_items: list[WeatherResponse] = []
+        error_items: list[ErrorResponse] = []
+        for index, result in enumerate(results):
+            city = cities[index]
+            if isinstance(result, WeatherResponse):
+                success_items.append(result)
+                continue
+
+            if isinstance(result, AppError):
+                logger.warning(
+                    "compare_fetch_failed city=%s error=%s message=%s",
+                    city,
+                    result.error_code,
+                    result.message,
+                )
+                error_items.append(
+                    ErrorResponse(error=result.error_code, message=result.message, detail=result.detail)
+                )
+                continue
+
+            logger.warning("compare_fetch_failed city=%s error=unexpected_exception", city)
+            error_items.append(
+                ErrorResponse(
+                    error="external_api_error",
+                    message="unexpected error while fetching weather",
+                    detail={"city": city},
+                )
+            )
+
+        return success_items, error_items
 
     def _request_openweather(self, url: str, params: dict[str, str | int], city_name: str) -> httpx.Response:
         try:

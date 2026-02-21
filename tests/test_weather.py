@@ -212,3 +212,93 @@ def test_error_log_format_for_unknown_city(caplog: pytest.LogCaptureFixture) -> 
     assert any(
         "app_error error=unknown_city status=400 path=/weather/kyoto" in message for message in messages
     )
+
+
+def test_post_weather_compare_mixed_success_and_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        city = request.url.params["q"]
+        if city == "Tokyo":
+            return httpx.Response(
+                status_code=200,
+                json={
+                    "name": "Tokyo",
+                    "main": {"temp": 21.0, "humidity": 50},
+                    "weather": [{"description": "clear sky"}],
+                },
+            )
+        return httpx.Response(status_code=404, json={"cod": "404", "message": "city not found"})
+
+    app.dependency_overrides[get_openweather_client] = lambda: _override_client(httpx.MockTransport(handler))
+
+    with TestClient(app) as client:
+        response = client.post("/weather/compare", json={"cities": ["Tokyo", "Atlantis"], "lang": "en"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["cities"] == [
+        {
+            "city": "Tokyo",
+            "temperature": 21.0,
+            "weather_description": "clear sky",
+            "humidity": 50,
+        }
+    ]
+    assert len(body["errors"]) == 1
+    assert body["errors"][0]["error"] == "city_not_found"
+    assert body["errors"][0]["detail"]["city"] == "Atlantis"
+
+    app.dependency_overrides.clear()
+
+
+def test_post_weather_compare_allows_duplicate_cities() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["q"] == "Tokyo"
+        return httpx.Response(
+            status_code=200,
+            json={
+                "name": "Tokyo",
+                "main": {"temp": 22.0, "humidity": 49},
+                "weather": [{"description": "few clouds"}],
+            },
+        )
+
+    app.dependency_overrides[get_openweather_client] = lambda: _override_client(httpx.MockTransport(handler))
+
+    with TestClient(app) as client:
+        response = client.post("/weather/compare", json={"cities": ["Tokyo", "Tokyo"], "lang": "en"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["cities"]) == 2
+    assert body["errors"] == []
+    assert body["cities"][0]["city"] == "Tokyo"
+    assert body["cities"][1]["city"] == "Tokyo"
+
+    app.dependency_overrides.clear()
+
+
+def test_compare_logs_failed_city(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.WARNING, logger="weather_api.compare")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.params["q"] == "Tokyo":
+            return httpx.Response(
+                status_code=200,
+                json={
+                    "name": "Tokyo",
+                    "main": {"temp": 18.0, "humidity": 60},
+                    "weather": [{"description": "晴れ"}],
+                },
+            )
+        return httpx.Response(status_code=404, json={"cod": "404", "message": "city not found"})
+
+    app.dependency_overrides[get_openweather_client] = lambda: _override_client(httpx.MockTransport(handler))
+
+    with TestClient(app) as client:
+        response = client.post("/weather/compare", json={"cities": ["Tokyo", "NoSuchCity"], "lang": "ja"})
+
+    assert response.status_code == 200
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("compare_fetch_failed city=NoSuchCity error=city_not_found" in message for message in messages)
+
+    app.dependency_overrides.clear()

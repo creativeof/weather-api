@@ -45,7 +45,7 @@
 - [x] タイムスタンプ3時間刻みを検証するテストを追加。
  
 ### Step 7: 複数都市比較（design.md §4 Phase 3 Step 7）
-- [ ] `ComparisonRequest`/`ComparisonResponse`モデル実装。
-- [ ] 非同期並列取得ロジック（`asyncio.gather`）をサービス層に追加。
-- [ ] `POST /weather/compare`エンドポイントと混在ケースのテスト。
-- [ ] エラー併存時のレスポンス整形＆ログ確認。
+- [x] `ComparisonRequest`/`ComparisonResponse`モデル実装。
+- [x] 非同期並列取得ロジック（`asyncio.gather`）をサービス層に追加。
+- [x] `POST /weather/compare`エンドポイントと混在ケースのテスト。
+- [x] エラー併存時のレスポンス整形＆ログ確認。
