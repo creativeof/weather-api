@@ -1,3 +1,5 @@
+import logging
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -78,18 +80,27 @@ def test_get_weather_query_multilingual_success(lang: str, description: str) -> 
     app.dependency_overrides.clear()
 
 
-def test_get_weather_query_missing_city_returns_422() -> None:
+def test_get_weather_query_missing_city_returns_422_with_error_response() -> None:
     with TestClient(app) as client:
         response = client.get("/weather")
 
+    body = response.json()
     assert response.status_code == 422
+    assert body["error"] == "request_validation_error"
+    assert body["message"] == "request validation failed"
+    assert isinstance(body["detail"], list)
+    assert len(body["detail"]) > 0
 
 
-def test_get_weather_query_invalid_lang_returns_422() -> None:
+def test_get_weather_query_invalid_lang_returns_422_with_error_response() -> None:
     with TestClient(app) as client:
         response = client.get("/weather", params={"city": "Tokyo", "lang": "jpn"})
 
+    body = response.json()
     assert response.status_code == 422
+    assert body["error"] == "request_validation_error"
+    assert body["message"] == "request validation failed"
+    assert isinstance(body["detail"], list)
 
 
 @pytest.mark.parametrize(
@@ -137,23 +148,67 @@ def test_get_weather_by_city_supported_cities_success(
     app.dependency_overrides.clear()
 
 
-def test_get_weather_by_city_invalid_city_returns_400() -> None:
+def test_get_weather_by_city_invalid_city_returns_400_with_error_response() -> None:
     with TestClient(app) as client:
         response = client.get("/weather/kyoto")
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "city must be one of: tokyo, osaka, sapporo, nagoya, fukuoka"}
+    assert response.json() == {
+        "error": "unknown_city",
+        "message": "city must be one of: tokyo, osaka, sapporo, nagoya, fukuoka",
+        "detail": {
+            "city": "kyoto",
+            "allowed": ["tokyo", "osaka", "sapporo", "nagoya", "fukuoka"],
+        },
+    }
 
 
-def test_get_tokyo_weather_external_api_error_returns_500() -> None:
+def test_get_weather_query_city_not_found_returns_404_with_error_response() -> None:
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(status_code=404, json={"cod": "404", "message": "city not found"})
+
+    app.dependency_overrides[get_openweather_client] = lambda: _override_client(httpx.MockTransport(handler))
+
+    with TestClient(app) as client:
+        response = client.get("/weather", params={"city": "東京", "lang": "ja"})
+
+    assert response.status_code == 404
+    body = response.json()
+    assert body["error"] == "city_not_found"
+    assert body["message"] == "city not found: 東京"
+    assert body["detail"]["city"] == "東京"
+    assert body["detail"]["status_code"] == 404
+
+    app.dependency_overrides.clear()
+
+
+def test_get_tokyo_weather_external_api_error_returns_502_with_error_response() -> None:
     def handler(_: httpx.Request) -> httpx.Response:
         return httpx.Response(status_code=503, json={"message": "service unavailable"})
 
     app.dependency_overrides[get_openweather_client] = lambda: _override_client(httpx.MockTransport(handler))
 
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with TestClient(app) as client:
         response = client.get("/weather/tokyo")
 
-    assert response.status_code == 500
+    assert response.status_code == 502
+    body = response.json()
+    assert body["error"] == "external_api_error"
+    assert body["message"] == "failed to fetch weather from external api"
+    assert body["detail"]["city"] == "Tokyo"
+    assert body["detail"]["status_code"] == 503
 
     app.dependency_overrides.clear()
+
+
+def test_error_log_format_for_unknown_city(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.ERROR, logger="weather_api.errors")
+
+    with TestClient(app) as client:
+        response = client.get("/weather/kyoto")
+
+    assert response.status_code == 400
+    messages = [record.getMessage() for record in caplog.records]
+    assert any(
+        "app_error error=unknown_city status=400 path=/weather/kyoto" in message for message in messages
+    )

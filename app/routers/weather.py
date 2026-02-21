@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, Path, Query
 
 from app.config import get_settings
+from app.errors import UnknownCityError
 from app.schemas.weather import WeatherResponse
 from app.services.openweather import CITY_NAME_MAPPING, OpenWeatherClient
 
@@ -33,8 +34,8 @@ def get_weather_by_city(
 ) -> WeatherResponse:
     mapped_city = CITY_NAME_MAPPING.get(city)
     if mapped_city is None:
-        raise HTTPException(
-            status_code=400,
-            detail="city must be one of: tokyo, osaka, sapporo, nagoya, fukuoka",
+        raise UnknownCityError(
+            message="city must be one of: tokyo, osaka, sapporo, nagoya, fukuoka",
+            detail={"city": city, "allowed": list(CITY_NAME_MAPPING.keys())},
         )
     return client.fetch_weather(mapped_city)
